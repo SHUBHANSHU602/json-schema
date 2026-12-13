@@ -1576,7 +1576,7 @@ const unique = (array) => {
         }
       }
       // Objects whose value is an array or object share a bucket
-      const value = probe === undefined ? undefined : item[probe];
+      const value = probe === undefined || !Object.hasOwn(item, probe) ? undefined : item[probe];
       const key = typeof value === "object" && value !== null ? objects : value;
       bucket = objects.get(key);
       if (bucket === undefined) {

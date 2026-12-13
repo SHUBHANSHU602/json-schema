@@ -608,6 +608,41 @@ describe("Validator", () => {
       }
     });
 
+    test("unique items with prototype-named probe properties", async () => {
+      const compiled = await compile(jsonSchema, await schemaFile({ uniqueItems: true }));
+
+      /** @type EvaluationPlugin */
+      const plugin = {};
+
+      /** @type ((instance: Json) => boolean)[] */
+      const validates = [
+        (instance) => validatorFor(compiled)(instance),
+        (instance) => validatorFor(compiled, { plugins: [plugin] })(instance),
+        (instance) => validatorFor(compiled, { input: "json" })(JSON.stringify(instance)),
+        (instance) => validatorFor(compiled, { input: "json", plugins: [plugin] })(JSON.stringify(instance))
+      ];
+
+      for (const name of ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"]) {
+        for (const length of [7, 8, 9]) {
+          const rest = Array.from({ length: length - 3 }, (_, index) => index);
+
+          const duplicate = [{}, { [name]: 1 }, {}, ...rest];
+          const unique = [{}, { [name]: 1 }, { [name]: 2 }, ...rest];
+          const duplicateNamed = [{}, { [name]: 1 }, { [name]: 1 }, ...rest];
+
+          for (const validate of validates) {
+            expect.soft(validate(duplicate)).to.equal(false);
+            expect.soft(validate(unique)).to.equal(true);
+            expect.soft(validate(duplicateNamed)).to.equal(false);
+          }
+
+          const output = validatorFor(compiled, { output: BASIC })(duplicate);
+          expect.soft(output.valid).to.equal(false);
+          expect.soft(output.errors).not.to.have.length(0);
+        }
+      }
+    });
+
     test("unique items that couldn't be parsed aren't duplicates", async () => {
       const compiled = await compile(jsonSchema, await schemaFile({ uniqueItems: true }));
       /** @type EvaluationPlugin */
